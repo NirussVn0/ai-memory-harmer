@@ -5,6 +5,10 @@ and scoped evaluation, design and validation for later phases. Phases 2–7
 are not complete.
 It is not a replacement memory service or a migration release.
 
+Start with the [task checklist](TASKS.md), [deployment runbook](DEPLOYMENT.md),
+and [agent handoff template](HANDOFF.md). See [context compatibility](CONFLICTS.md)
+and [durable replay validation](REPLAY_VALIDATION.md) before changing defaults.
+
 | Phase | Status |
 | --- | --- |
 | 0 – Capability discovery and baseline | Repository [capability matrix](CAPABILITY_MATRIX.md), repeatable scoped retrieval evaluator, Python tests and a real-server synthetic run are complete. Target-hardware and larger held-out measurements are pending. |

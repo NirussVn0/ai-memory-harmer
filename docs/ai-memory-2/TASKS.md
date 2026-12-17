@@ -7,6 +7,9 @@ with a plan. Use the [handoff template](HANDOFF.md) for blockers or continuation
 
 ## Phase gates
 
+- [x] Publish the tested first checkpoint on a separate review branch (`04f1541`).
+- [x] Produce a staging runbook, handoff template and durable task list. See [deployment](DEPLOYMENT.md) and [handoff](HANDOFF.md).
+
 ### 0. Baseline
 
 - [x] Map current capabilities and run scoped synthetic retrieval. [Capability matrix](CAPABILITY_MATRIX.md), [benchmarks](BENCHMARKS.md)
@@ -16,6 +19,7 @@ with a plan. Use the [handoff template](HANDOFF.md) for blockers or continuation
 
 - [x] Verify opt-in `settled_first` and unchanged default response. [Implementation status](IMPLEMENTATION_STATUS.md)
 - [ ] Establish task budgets, index conventions and rules/authority contract. Verify priority, reference completeness, scope isolation, and advisory treatment of retrieved content.
+- [x] Review the briefing and slot visibility contracts. See [compatibility findings](CONFLICTS.md).
 - [ ] Verify context visibility compatibility. Compare default/opt-in response shape and ensure no private or wrong-scope records appear in either path.
 
 ### 2. Retrieval
@@ -31,6 +35,7 @@ with a plan. Use the [handoff template](HANDOFF.md) for blockers or continuation
 ### 4. Sync
 
 - [x] Verify native offline suite and real hook router replay in process. [Sync acceptance evidence](SYNC_PROTOCOL.md#acceptance-gates)
+- [x] Review durable replay contract and write the [validation plan](REPLAY_VALIDATION.md).
 - [ ] Verify lost ACK after commit across restart and multiple clients. Add reordered, revoked, and conflicting replay; verify one persisted effect without scope bleed.
 
 ### 5. Reflection
