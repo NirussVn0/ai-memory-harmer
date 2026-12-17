@@ -2,7 +2,7 @@
 
 **Status:** Production has not been deployed or migrated. The checkpoint
 establishes native loopback evidence only; this runbook does not itself
-authorize rollout. See the [release checklist](TASKS.md).
+authorize rollout. See the [implementation status](IMPLEMENTATION_STATUS.md).
 
 ## 1. Reproduce locally before provisioning staging
 
@@ -73,7 +73,7 @@ candidate's application behavior.
 - Record version, image digest, secret references (not values), data ownership,
   persistence, start-on-boot, TLS/authorization results, baseline resource
   usage and observations after restart in the private deployment record.
-  Link sanitized evidence in [TASKS.md](TASKS.md).
+  Record sanitized evidence with the relevant rollout gate.
 
 Only after staging passes and the owner authorizes the production change:
 retain the last known-good artifact and take a protected verified backup using

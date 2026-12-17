@@ -5,7 +5,7 @@ and scoped evaluation, design and validation for later phases. Phases 2–7
 are not complete.
 It is not a replacement memory service or a migration release.
 
-Start with the [task checklist](TASKS.md), [deployment runbook](DEPLOYMENT.md),
+Start with the [deployment runbook](DEPLOYMENT.md),
 and [agent handoff template](HANDOFF.md). See [context compatibility](CONFLICTS.md)
 and [durable replay validation](REPLAY_VALIDATION.md) before changing defaults.
 
