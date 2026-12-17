@@ -1,0 +1,67 @@
+# Durable replay: multi-device rollout gate
+
+Keep the multi-device pilot disabled pending the checks below. This is a
+data-correctness gap, not a verified security vulnerability. The
+[server sync contract](SYNC_PROTOCOL.md) distinguishes accepted transport
+from a definitive per-item durable outcome.
+
+## What the current evidence supports
+
+- The native offline suite checks bounded recovery and changed-content refusal
+  for recovery replay. The real-router fixture checks deduplication with
+  recovery keys against a single running router; it does not reopen the
+  server database, exercise two independent client outboxes, or establish
+  ordinary native-hook replay semantics.
+  ([Offline tests](../../crates/ai-memory-cli/tests/suite/run_offline.rs),
+  [router fixture](../../crates/ai-memory-cli/src/commands/backfill.rs#L2215))
+- The store claims the key and appends the observation atomically, then
+  distinguishes pending from completed downstream work. Its ordinary key
+  identity is project + key, retained for 30 days. The router checks write
+  access and the completed replay lookup checks the session owner and agent,
+  but the ordinary key record does not bind the original session or compare
+  content. A replay outcome therefore does not establish payload equality.
+  ([Router](../../crates/ai-memory-hooks/src/router.rs#L6968),
+  [reader](../../crates/ai-memory-store/src/reader.rs#L7281),
+  [writer](../../crates/ai-memory-store/src/ops.rs#L4688))
+- Reserved recovery keys bind the session, agent, kind and a digest of
+  selected sanitized observation fields plus event time. This is a narrower
+  projection than a general canonical hook payload. Legacy ordinary rows do
+  not carry a digest to reconstruct equality from.
+  ([Schema](../../crates/ai-memory-store/migrations/V77__recovery_ingest_keys.sql),
+  [digest and claim](../../crates/ai-memory-store/src/ops.rs#L4401))
+
+## Before enabling durable ordinary replay
+
+Define a versioned identity for newly staged items: server-resolved scope,
+authenticated actor, source/session and an explicit projection of stable data
+that affects durable state. Specify how absent event time and sanitization
+changes affect comparison. Record comparison evidence atomically with the
+first write. Do not interpret a missing legacy digest as proof of equality
+or silently change the meaning of existing ordinary ACKs. Preserve the
+current fast path for legacy capture unless a measured, compatible migration
+replaces it. A conflict or uncertain outcome must not evict local work.
+
+## Acceptance test on disposable infrastructure
+
+1. Use two isolated client data directories, a loopback server and a
+   disposable persisted database, with synthetic authenticated writers.
+   Stage distinct ordinary events and retain their original identities and
+   captured scopes. Do not use production data or credentials.
+2. For one event, let the server durably finish, then discard its reply in the
+   harness before the client can accept it. Restart the server on the same
+   database and both clients on their existing outboxes. Change the active
+   selection before draining to check that staged scope is still used.
+3. Drain both clients concurrently. Expect a definitive already-applied
+   outcome for the exact retry and a stored outcome for the other event.
+   Check one persisted observation and one applicable downstream effect per
+   logical event, with no effects outside the staged scopes. Check that the
+   clients remove only definitively acknowledged entries.
+4. In the same authorized fixture, submit inconsistent event content for an
+   already-used identity. The durable path must report conflict without
+   changing the original or discarding the unresolved local entry. Repeat
+   with a writer whose access to the staged project was revoked after
+   staging: no success acknowledgment or new effect.
+
+A green in-process duplicate test is not a substitute for this restart
+test. Do not enable the pilot until the other gates in the sync contract
+also pass.
