@@ -55,6 +55,28 @@ not validate native drain, power loss, downstream effects other than the
 observation write, scope changes, changed-content conflicts, or separate
 machines. The full rollout gate remains open.
 
+## Native outbox through an outage
+
+```sh
+python3 scripts/check-native-replay-restart.py /path/to/ai-memory --native-spool
+```
+
+With the real loopback server stopped, two native `ai-memory hook` processes
+stage one synthetic prompt each in separate spool directories. A native
+`ai-memory recover` in each directory reports the outage and leaves its
+entry byte-for-byte unchanged. After the server restarts on the same address
+and database, separate recovery processes drain both spools concurrently.
+Each reports exactly one send, no drops or retained work; the disposable
+database must have exactly one observation per prompt in the fixture
+workspace and project. Repeating both recoveries must send nothing and leave
+the database results unchanged. Both clients use the same synthetic bearer,
+so this is two process-local spools, not two distinct grants or devices.
+
+This exercises the native spool path but not a dropped acknowledgment after a
+native spool write commits. The exact lost-ACK test above exercises a separate
+outbox fixture; neither result proves native spool idempotence after a lost
+commit acknowledgment or resolves the full rollout gate.
+
 ## Before enabling durable ordinary replay
 
 Define a versioned identity for newly staged items: server-resolved scope,

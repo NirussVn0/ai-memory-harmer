@@ -47,10 +47,11 @@ def outcome(response, expected):
 
 
 @contextmanager
-def server(binary, root, token):
-    with socket.socket() as sock:
-        sock.bind((HOST, 0))
-        port = sock.getsockname()[1]
+def server(binary, root, token, port=None):
+    if port is None:
+        with socket.socket() as sock:
+            sock.bind((HOST, 0))
+            port = sock.getsockname()[1]
     # Ignore inherited runtime configuration (production tokens, providers, etc.).
     env = {
         "HOME": str(root),
@@ -132,7 +133,13 @@ def stage(root, port, label):
 def observations(root):
     uri = (root / "server/db/memory.sqlite").as_uri() + "?mode=ro"
     with sqlite3.connect(uri, uri=True) as db:
-        return db.execute("SELECT id, body FROM observations ORDER BY id").fetchall()
+        return db.execute("""
+            SELECT o.id, o.body, w.name, p.name
+            FROM observations AS o
+            LEFT JOIN workspaces AS w ON w.id = o.workspace_id
+            LEFT JOIN projects AS p ON p.id = o.project_id AND p.workspace_id = w.id
+            ORDER BY o.id
+        """).fetchall()
 
 
 def smoke(binary, root):
@@ -165,13 +172,99 @@ def smoke(binary, root):
         require(not a.exists() and not b.exists(), "acknowledged entries were retained")
 
 
+def native_client(binary, client, port, token, args, body=None):
+    env = {
+        "HOME": str(client),
+        "PATH": os.defpath,
+        "XDG_CONFIG_HOME": str(client / "config"),
+        "XDG_DATA_HOME": str(client / "data"),
+        "XDG_CACHE_HOME": str(client / "cache"),
+        "AI_MEMORY_HOME": str(client),
+        "AI_MEMORY_DATA_DIR": str(client / "outbox"),
+        "AI_MEMORY_SERVER_URL": f"http://{HOST}:{port}",
+        "AI_MEMORY_AUTH_TOKEN": token,
+        "AI_MEMORY_EMBEDDING_PROVIDER": "none",
+    }
+    result = subprocess.run([str(binary), *args], cwd=client / "fixture",
+                            env=env, input=body or "", text=True,
+                            capture_output=True, timeout=30, check=False)
+    require(result.returncode == 0,
+            f"{args[0]} exited {result.returncode}: {result.stderr!r} {result.stdout!r}")
+    return result.stdout
+
+
+def pending(client):
+    return {entry.name: entry.read_bytes()
+            for entry in (client / "outbox/hook-spool").glob("*.json")}
+
+
+def native_spool_smoke(binary, root):
+    token = secrets.token_hex(32)
+    clients = [root / f"client-{side}" for side in ("a", "b")]
+    with server(binary, root, token) as port:
+        require(not observations(root), "fresh fixture must not contain observations")
+
+    # Hold the port while offline, without listening, to avoid another process
+    # winning the address between stage and restart. Never synthesize spool files.
+    with socket.socket() as offline_socket:
+        offline_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        offline_socket.bind((HOST, port))
+        for client in clients:
+            project = client / "fixture"
+            project.mkdir(parents=True)
+            (project / ".ai-memory.toml").write_text(
+                'project = "fixture"\nworkspace = "replay-smoke"\n', encoding="utf-8")
+            native_client(binary, client, port, token,
+                          ["hook", "--auth-token", token, "--event", "user-prompt-submit", "--agent", "claude-code"],
+                          json.dumps({"session_id": client.name, "cwd": str(project),
+                                      "prompt": f"prompt-{client.name}"}))
+            before = pending(client)
+            require(len(before) == 1, f"{client.name} did not stage one native spool entry")
+            result = json.loads(native_client(
+                binary, client, port, token, ["recover", "--json"]))
+            require(result["reachable"] is False and pending(client) == before,
+                    f"{client.name} changed its pending work while offline")
+        require(not observations(root), "offline staging unexpectedly changed the server")
+
+    with server(binary, root, token, port), ThreadPoolExecutor(2) as workers:
+        def recover(client):
+            return json.loads(native_client(binary, client, port, token, ["recover", "--json"]))
+
+        reports = list(workers.map(recover, clients))
+        for client, report in zip(clients, reports):
+            require(report["reachable"] is True and report["spool"] == {
+                        "sent": 1, "remaining": 0, "dropped": 0},
+                    f"{client.name} did not report delivery: {report!r}")
+            require(not pending(client), f"{client.name} did not remove acknowledged entry")
+
+        rows = observations(root)
+        require(len(rows) == 2 and all(row[2:] == ("replay-smoke", "fixture") for row in rows)
+                and all(sum(f"prompt-{client.name}" in row[1] for row in rows) == 1
+                        for client in clients),
+            f"expected one observation for each client: {rows!r}")
+
+        repeats = list(workers.map(recover, clients))
+        require(all(report["reachable"] is True and report["spool"]["sent"] == 0
+                    for report in repeats) and observations(root) == rows,
+                f"second recovery changed persisted results: {repeats!r}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path, help="built native ai-memory executable")
+    parser.add_argument("--native-spool", action="store_true",
+                        help="run two native outboxes through outage and restart")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="amh-replay-restart-") as root:
-        smoke(args.binary.resolve(strict=True), Path(root))
-    print("PASS: lost ACK, native restart, exact replay and independent write; two observations")
+        binary = args.binary.resolve(strict=True)
+        if args.native_spool:
+            native_spool_smoke(binary, Path(root))
+        else:
+            smoke(binary, Path(root))
+    if args.native_spool:
+        print("PASS: two native outboxes retained offline, drained after restart, and no-op retry")
+    else:
+        print("PASS: lost ACK, native restart, exact replay and independent write; two observations")
 
 
 if __name__ == "__main__":
