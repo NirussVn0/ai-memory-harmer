@@ -30,6 +30,31 @@ from a definitive per-item durable outcome.
   ([Schema](../../crates/ai-memory-store/migrations/V77__recovery_ingest_keys.sql),
   [digest and claim](../../crates/ai-memory-store/src/ops.rs#L4401))
 
+## Exact-retry restart smoke
+
+```sh
+cargo build --locked -p ai-memory-cli --bin ai-memory
+python3 -B scripts/check-native-replay-restart.py target/debug/ai-memory
+```
+
+The smoke starts a native HTTP server on loopback with a random fixture
+bearer token, temporary home/config/data/cache directories, and no external
+model providers (including explicit opt-out of local embedding downloads).
+The relay lets one ordinary
+prompt complete and observes its `stored` response, but closes the client
+connection without sending a response. The harness confirms the observation
+exists and both fixture outboxes are still pending. After a process restart
+on the same SQLite database, two independent HTTP clients concurrently
+send the original persisted request and another valid request. The first
+must receive `replayed`, the second `stored`; the original observation
+must remain unchanged, and there must be exactly one additional observation.
+
+This runs against the native binary and real database. The two local
+outboxes are harness fixtures, not the installed clients' spool. This does
+not validate native drain, power loss, downstream effects other than the
+observation write, scope changes, changed-content conflicts, or separate
+machines. The full rollout gate remains open.
+
 ## Before enabling durable ordinary replay
 
 Define a versioned identity for newly staged items: server-resolved scope,
