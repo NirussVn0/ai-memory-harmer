@@ -48,3 +48,54 @@ a stale action; structured continuity refuses to propose one until the
 matching revision 3 arrives. Same-revision but different build, flags,
 or action text is also rejected. These are offline fixtures, not a live
 authenticated head service or evidence about concurrent updates.
+
+## Native restart smoke: exact checkpoint lookup vs search
+
+Use the trusted stock CLI built from
+`c2ed139818fa0dc63c36636896f8e2d8ab5027f6` with the locked Rust 1.95.0
+toolchain. From repo root:
+
+```sh
+AI_MEMORY_NATIVE_RESTART_BINARY=/absolute/path/to/ai-memory \
+  python3 -B -m unittest discover -s evals/task_continuity -v
+python3 -B -m evals.task_continuity.native_restart \
+  --binary /absolute/path/to/ai-memory
+```
+
+The harness starts two serial, authenticated loopback server processes using the
+same disposable profile/database. It writes an old result, preserves it as a
+historical page, then updates the exact task's designated checkpoint file
+before restart. The post-restart API must return a different version ID. The
+same project, corpus, actor, server and 1024-byte UTF-8 **selected-record** budget
+apply to each arm. Both available outcomes are visible in search top five.
+The budget bounds the final path and body for one selected record, not the
+total HTTP reads or an entire agent prompt. Whole records that exceed the
+budget are discarded, not truncated.
+
+| Synthetic case | Stock search first result | Newest valid result in stock top 5 | Exact checkpoint |
+| --- | --- | --- | --- |
+| Failure after pass | stale pass | current failure | current failure |
+| Pass after failure | stale failure | current pass | current pass |
+| Designated checkpoint missing | historical pass | historical pass | no suggestion |
+
+The recency control compares timestamps of complete, valid results, withholds
+on a top timestamp tie, and intentionally does not have an independent
+checkpoint manifest. The ordinary query goes through unchanged stock search;
+it returns the compiler note as top hit in all three projects. A
+sibling-only term gives zero hits in the target projects. This is normal
+project-scoped retrieval for an authorized fixture admin, not a role or
+authorization matrix. The two present cases are reversals of one deliberately
+ambiguous fixture, not independent estimates of effect size.
+
+This shows a difference against a **top-one consumption policy**, not a failure
+of the engine to retrieve the latest result or an improvement over a stock
+agent. A small freshness-aware stock consumer already matches exact lookup when
+the current result appears in these search candidates; the missing-head behavior
+comes from the prior convention to refuse without a known designated page. The
+lookup demonstrates persistence of the designated version on this server after
+a controlled process restart, not that its writer was entitled to attest test
+results, that the code/test provenance is current, or that a saved result is
+authorized to trigger an action. Exact page GET can return expired pages; this
+fixture uses no TTL. No branch binding, permission revocation, untrusted same-
+project updates, rules source, task/runtime integration, automatic action,
+production rollout or performance gain has been validated.

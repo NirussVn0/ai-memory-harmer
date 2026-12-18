@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the scoped baseline against a supplied local ai-memory executable."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import partial
 import json
 import os
@@ -26,20 +26,22 @@ PAGES = (
 
 
 @contextmanager
-def staging_server(binary):
+def staging_server(binary, *, root=None, token=None):
     env = {
         k: v for k, v in os.environ.items()
         if not k.upper().startswith("AI_MEMORY_")
         and k.upper() not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY")
     }
-    token = secrets.token_urlsafe()
+    token = token or secrets.token_urlsafe()
     env.update(AI_MEMORY_AUTH_TOKEN=token, AI_MEMORY_EMBEDDING_PROVIDER="none")
     opener = build_opener(ProxyHandler({}), NoRedirect())
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    with tempfile.TemporaryDirectory(prefix="ai-memory-scoped-eval-") as data:
+    profile = (tempfile.TemporaryDirectory(prefix="ai-memory-scoped-eval-")
+               if root is None else nullcontext(root))
+    with profile as data:
         root = Path(data)
         home = root / "home"
-        home.mkdir()
+        home.mkdir(exist_ok=True)
         env.update(
             HOME=str(home), USERPROFILE=str(home),
             XDG_CONFIG_HOME=str(home / "config"), XDG_DATA_HOME=str(home / "data"),
