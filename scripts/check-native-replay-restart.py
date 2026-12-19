@@ -172,7 +172,7 @@ def smoke(binary, root):
         require(not a.exists() and not b.exists(), "acknowledged entries were retained")
 
 
-def native_client(binary, client, port, token, args, body=None):
+def native_client(binary, client, port, token, args, body=None, *, expected_returncode=0):
     env = {
         "HOME": str(client),
         "PATH": os.defpath,
@@ -188,8 +188,9 @@ def native_client(binary, client, port, token, args, body=None):
     result = subprocess.run([str(binary), *args], cwd=client / "fixture",
                             env=env, input=body or "", text=True,
                             capture_output=True, timeout=30, check=False)
-    require(result.returncode == 0,
-            f"{args[0]} exited {result.returncode}: {result.stderr!r} {result.stdout!r}")
+    require(result.returncode == expected_returncode,
+            f"{args[0]} exited {result.returncode}, expected {expected_returncode}: "
+            f"{result.stderr!r} {result.stdout!r}")
     return result.stdout
 
 
