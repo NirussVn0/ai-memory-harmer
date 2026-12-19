@@ -99,3 +99,42 @@ authorized to trigger an action. Exact page GET can return expired pages; this
 fixture uses no TTL. No branch binding, permission revocation, untrusted same-
 project updates, rules source, task/runtime integration, automatic action,
 production rollout or performance gain has been validated.
+
+## Same-project, three-arm native comparison
+
+```sh
+python3 -B evals/task_continuity/native_task_selection.py --binary /path/to/stock/ai-memory
+```
+
+Each fixture has synthetic task A and task B under the same project and
+fixture actor. A controlled writer records the native task-page version ID
+before stopping the first process. The second process reads the exact path
+and the actual native search ranks. Both search arms consume the same top
+five page bodies, with the same 1024-byte cap on each final selected record.
+The exact arm requires the fixture's expected ID and explicit task/build.
+Tied newest timestamps yield no suggestion. The harness records evidence
+eligibility separately from a decisive suggestion; neither grants permission
+to act. Returned suggestions are data, never executed.
+
+| Case | Freshness top five | Task/build top five | Exact path |
+| --- | --- | --- | --- |
+| B has a newer pass, A has current fail | B pass | A fail | A fail |
+| A's checkpoint belongs to the wrong build | B pass | Withhold | Withhold |
+| A head missing, only old-build evidence | B pass | Withhold | Withhold |
+| A head missing, old evidence has same build | B pass | Old A pass (false-ready) | Withhold |
+| Current A fail outside top five | B pass | Withhold | A fail |
+
+In the last fixture stock ranked A's current page eighth; this demonstrates
+evidence availability, not a better choice from an identical rank window.
+Ordinary compiler lookup retained its expected stock top hit in every
+scenario. The number of API reads and UTF-8 page-body bytes are diagnostic:
+they exclude search response and headers, so they are neither wire costs nor
+full prompt budgets. The JSON retains actual ranking and evidence/decision
+per arm for reruns.
+
+These are engineered examples on authorized loopback, not a held-out agent
+success estimate. The fixture's expected version is not real publisher
+authority, test-input verification, expiry, permission-revocation coverage
+or protection after a subsequent concurrent update. This slice does not
+exercise an unsuperseded historical decision or authoritative rules. No
+runtime/default change.
