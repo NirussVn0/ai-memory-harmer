@@ -26,7 +26,8 @@ PAGES = (
 
 
 @contextmanager
-def staging_server(binary, *, root=None, token=None):
+def staging_server(binary, *, root=None, token=None, token_pepper=None,
+                   bootstrap_root_password=None):
     env = {
         k: v for k, v in os.environ.items()
         if not k.upper().startswith("AI_MEMORY_")
@@ -34,6 +35,10 @@ def staging_server(binary, *, root=None, token=None):
     }
     token = token or secrets.token_urlsafe()
     env.update(AI_MEMORY_AUTH_TOKEN=token, AI_MEMORY_EMBEDDING_PROVIDER="none")
+    if token_pepper is not None:
+        env["AI_MEMORY_AUTH__TOKEN_PEPPER"] = token_pepper
+    if bootstrap_root_password is not None:
+        env["AI_MEMORY_AUTH__INITIAL_ROOT_PASSWORD"] = bootstrap_root_password
     opener = build_opener(ProxyHandler({}), NoRedirect())
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     profile = (tempfile.TemporaryDirectory(prefix="ai-memory-scoped-eval-")

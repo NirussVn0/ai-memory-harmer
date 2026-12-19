@@ -138,3 +138,27 @@ authority, test-input verification, expiry, permission-revocation coverage
 or protection after a subsequent concurrent update. This slice does not
 exercise an unsuperseded historical decision or authoritative rules. No
 runtime/default change.
+
+### Checkpoint writer authorization and version attribution
+
+Run with a trusted local binary from the repository root:
+
+```sh
+python3 -B evals/task_continuity/native_checkpoint_writer.py --binary /absolute/path/to/ai-memory
+```
+
+The loopback smoke issues separate fixture API keys in a disposable
+database, then uses the normal MCP path against one restricted project. Both
+users read the same initial checkpoint. A read-only grant cannot write, while
+a write grant advances the checkpoint exactly once. After the operator
+downgrades the writer to read-only, a new client context using that user's
+existing key can still read but cannot write. After process restart the reader
+sees the exact accepted revision, stored page history names the authenticated
+writer and links to the prior version, and a same-path sibling remains
+unchanged. The eval uses isolated HOME, no embedding provider, and a
+one-time random bootstrap password omitted on restart. It prints no keys.
+
+Project write authority and revision attribution do not prove that the
+writer executed a test or that the record matches a current task/build/test
+attempt. No runtime defaults or authorization logic change. This is not a
+two-device sync test or production rollout gate on its own.
