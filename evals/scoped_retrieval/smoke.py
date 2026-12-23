@@ -27,7 +27,7 @@ PAGES = (
 
 @contextmanager
 def staging_server(binary, *, root=None, token=None, token_pepper=None,
-                   bootstrap_root_password=None):
+                   bootstrap_root_password=None, pids=None):
     env = {
         k: v for k, v in os.environ.items()
         if not k.upper().startswith("AI_MEMORY_")
@@ -67,6 +67,8 @@ def staging_server(binary, *, root=None, token=None, token_pepper=None,
             ) as process:
                 try:
                     wait_ready(opener, api, headers, process)
+                    if pids is not None:
+                        pids.append(process.pid)
                     yield opener, base, token, headers
                 finally:
                     if process.poll() is None:
@@ -75,6 +77,7 @@ def staging_server(binary, *, root=None, token=None, token_pepper=None,
                             process.wait(timeout=5)
                         except subprocess.TimeoutExpired:
                             process.kill()
+                            process.wait(timeout=5)
 
 
 def seed_pages(opener, base, headers, pages):

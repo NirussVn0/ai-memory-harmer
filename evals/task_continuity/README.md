@@ -162,3 +162,48 @@ Project write authority and revision attribution do not prove that the
 writer executed a test or that the record matches a current task/build/test
 attempt. No runtime defaults or authorization logic change. This is not a
 two-device sync test or production rollout gate on its own.
+
+## Native Git-authoritative decision continuity
+
+This opt-in smoke exercises the documented repo-first stock workflow, not
+a new retrieval or policy engine. Run on Linux x86_64 using an already
+installed, trusted official [AI-Memory v3.7.6](https://github.com/akitaonrails/ai-memory/releases/tag/v3.7.6)
+binary (release commit `d1ec85f`, binary SHA-256
+`ee8b08f181bdfb04d4d84a4ed4529d5587041aa2dc308f8dc34f50d8f89f5c0e`).
+The smoke prints the supplied binary's SHA-256; it performs no downloads.
+
+From the repository root:
+
+```sh
+sha256sum /absolute/path/to/ai-memory
+python3 -B evals/task_continuity/native_source_gate.py --binary /absolute/path/to/ai-memory
+AI_MEMORY_NATIVE_SOURCE_GATE_BINARY=/absolute/path/to/ai-memory \
+  python3 -B -m unittest discover -s evals/task_continuity -p test_native_source_gate.py -v
+```
+
+A disposable Git repository supplies a committed `CURRENT` pointer and
+an isolated authenticated loopback server retains both wiki copies across
+two serial restarts per case. A repo-first consumer reads the selected Git
+blob; a separate diagnostic checks a unique matching wiki source link,
+blob identity, whole normalized text, and read status. Both use the same
+observations, with no invented gold revision supplied to the native search.
+The reported search candidates are sorted for a stable availability check,
+not a ranking measurement. Verified on stock v3.7.6:
+
+| Case | Git consumer | Wiki copy diagnostic |
+| --- | --- | --- |
+| Current decision changed | ADR002 | ADR002 |
+| Older decision still active | ADR001 | ADR001 |
+| Authoritative source missing | No next step; history remains readable | Refuse |
+| Wiki text drifted from linked Git source | ADR002 | Refuse |
+
+This demonstrates a fixture-specific workflow: the Git source provides
+the current decision even when the wiki copy is rejected. It is not evidence
+that a new adapter beats stock or that native search automatically validates
+Git authority. A missing Git blob is not a permission-revocation test.
+The checks are designed for complete copies, not summaries. They do not
+attest a publisher, authorize an action, exercise an actual model/handoff
+skill, certify multi-device continuity, or measure latency or recall gains.
+The native model gate stays pending until an authorized, signed-in harness
+can execute two distinct sessions and verify changed and unavailable sources.
+No runtime defaults, server API, indexing, or release behavior changed.
