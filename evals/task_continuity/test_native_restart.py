@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import unittest
 
-from native_restart import BUDGET, context, smoke
+from native_restart import BUDGET, context, result, smoke
 
 
 BINARY = os.environ.get("AI_MEMORY_NATIVE_RESTART_BINARY")
@@ -43,6 +43,26 @@ class CompleteContext(unittest.TestCase):
         page = {"path": "notes/current.md", "body_markdown": "ơ" * BUDGET}
         self.assertIsNone(context(page))
 
+
+
+class CheckpointResult(unittest.TestCase):
+    def test_complete_unambiguous_record(self):
+        self.assertEqual(result({"text": "context\nstatus: passed\nnext: review"}),
+                         ["passed", "review"])
+
+    def test_incomplete_or_ambiguous_record_is_refused(self):
+        for body in (
+            "status: passed",
+            "next: review",
+            "status: failed\nstatus: passed\nnext: review",
+            "status: passed\nnext: review\nnext: fix regression",
+            "status: passed\nstatus: passed\nnext: review",
+            "status: passed\nnext: review\nnext:",
+            "status: passed\nnext:   ",
+            "status: passed\nnext:review",
+        ):
+            with self.subTest(body=body):
+                self.assertIsNone(result({"text": body}))
 
 
 if __name__ == "__main__":

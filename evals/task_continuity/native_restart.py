@@ -67,11 +67,17 @@ def search(opener, base, token, project, query):
 def result(record):
     if record is None:
         return None
-    status = next((line.removeprefix("status: ") for line in record["text"].splitlines()
-                   if line.startswith("status: ")), None)
-    action = next((line.removeprefix("next: ") for line in record["text"].splitlines()
-                   if line.startswith("next: ")), None)
-    return [status, action] if status in {"failed", "passed"} and action else None
+    lines = record["text"].splitlines()
+    statuses = [line for line in lines if line.startswith("status:")]
+    actions = [line for line in lines if line.startswith("next:")]
+    # The synthetic record contract requires one unambiguous status and next step.
+    if len(statuses) != 1 or len(actions) != 1:
+        return None
+    if not statuses[0].startswith("status: ") or not actions[0].startswith("next: "):
+        return None
+    status = statuses[0].removeprefix("status: ")
+    action = actions[0].removeprefix("next: ")
+    return [status, action] if status in {"failed", "passed"} and action.strip() else None
 
 
 def smoke(binary):
