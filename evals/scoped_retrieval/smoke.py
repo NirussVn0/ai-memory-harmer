@@ -27,10 +27,11 @@ PAGES = (
 
 @contextmanager
 def staging_server(binary, *, root=None, token=None, token_pepper=None,
-                   bootstrap_root_password=None, pids=None):
+                   bootstrap_root_password=None, pids=None, env_allowlist=None):
     env = {
         k: v for k, v in os.environ.items()
-        if not k.upper().startswith("AI_MEMORY_")
+        if (env_allowlist is None or k.upper() in env_allowlist)
+        and not k.upper().startswith("AI_MEMORY_")
         and k.upper() not in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY")
     }
     token = token or secrets.token_urlsafe()

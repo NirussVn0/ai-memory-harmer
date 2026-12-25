@@ -207,3 +207,40 @@ skill, certify multi-device continuity, or measure latency or recall gains.
 The native model gate stays pending until an authorized, signed-in harness
 can execute two distinct sessions and verify changed and unavailable sources.
 No runtime defaults, server API, indexing, or release behavior changed.
+
+## Native handoff restart and source failure fixture
+
+Run from the repository root with the trusted [stock v3.8.0 release](https://github.com/akitaonrails/ai-memory/releases/tag/v3.8.0)
+(Linux x86_64 binary SHA-256
+`65b804396d75ae351f14360a502d8518dc21930d9d3526a9e2d669a3116fd921`):
+
+```sh
+python3 -B evals/task_continuity/native_handoff_gate.py --binary /absolute/path/to/ai-memory
+AI_MEMORY_NATIVE_HANDOFF_BINARY=/absolute/path/to/ai-memory \
+  python3 -B -m unittest discover -s evals/task_continuity -p test_native_handoff_gate.py -v
+```
+
+Each case creates a disposable Git repository and three serial processes of
+the actual stock loopback server with an explicit environment allowlist and
+a disposable HOME. A synthetic owner sends a native MCP
+handoff with the committed `CURRENT` pointer and cached initial decision.
+After the server stops, Git advances. On reopening, a different authenticated
+fixture principal cannot access the private handoff, two concurrent owner
+claims produce one payload and one empty result, and the deterministic
+receiver reads the pointer and selected Git blob, not the cached decision.
+
+| Source after handoff | Expected receiver result |
+| --- | --- |
+| CURRENT advances to ADR002 | New next step |
+| CURRENT still selects ADR001 despite newer ADR002 | Old next step |
+| CURRENT points to a never-created blob | No next step |
+
+A third process checks that retrying the exact accepted handoff ID returns no
+payload and the old wiki history remains readable. The fixture prints no
+tokens or handoff IDs. It performs no downloads, action or production
+mutation. It tests native MCP claim isolation, concurrency and persistence in
+combination with a synthetic repo-first consumer. It does **not** invoke a
+model, SuperMatt skill, managed native agent launcher or test an actual
+agent's reasoning. A missing blob is not a real filesystem permission
+revocation test. The real-model handoff remains independently unverified.
+No runtime or default changes.
